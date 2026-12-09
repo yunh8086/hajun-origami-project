@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2563eb">
+  <meta name="description" content="하준이네 종이접기 - 접는 순간, 상상이 작품이 되는 곳!">
+  <title>하준이네 종이접기</title>
+
+  <!-- Supabase JavaScript CDN: 별도 설치 없이 브라우저에서 사용 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    /* =====================================================
+       1. 기본 디자인 변수: 색상과 모서리 등을 바꾸려면 여기부터 수정
+       ===================================================== */
+    :root {
+      --blue: #2563eb;
+      --blue-dark: #1246a8;
+      --sky: #eaf4ff;
+      --orange: #ff8738;
+      --yellow: #ffc45c;
+      --ink: #172b4d;
+      --muted: #66758d;
+      --paper: #ffffff;
+      --line: #e4ebf5;
+      --shadow: 0 12px 34px rgba(32, 78, 145, .10);
+      --gradient: linear-gradient(115deg, #2477ed 0%, #35b8e8 48%, #ff8738 100%);
+      --radius: 22px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: #f7faff;
+      font-family: Pretendard, "Noto Sans KR", system-ui, -apple-system, sans-serif;
+      line-height: 1.55;
+    }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    a { color: inherit; text-decoration: none; }
+    .wrap { width: min(1120px, calc(100% - 32px)); margin: 0 auto; }
+
+    /* 상단 헤더 */
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(255,255,255,.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(220,231,246,.9);
+    }
+    .nav {
+      min-height: 72px; display: flex; align-items: center;
+      justify-content: space-between; gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 20px; }
+    .brand img { width: 43px; height: 43px; }
+    .brand-name { line-height: 1.1; }
+    .brand-name small { display: block; color: var(--muted); font-size: 10px; letter-spacing: .08em; margin-top: 5px; }
+    .nav-actions { display: flex; align-items: center; gap: 8px; }
+    .nav-link {
+      border: 0; background: transparent; color: var(--ink);
+      padding: 10px 13px; border-radius: 999px; font-weight: 800;
+    }
+    .nav-link:hover { background: var(--sky); }
+    .cart-count {
+      display: inline-grid; place-items: center; min-width: 21px; height: 21px;
+      padding: 0 5px; margin-left: 4px; color: white; background: var(--orange);
+      border-radius: 999px; font-size: 11px;
+    }
+
+    /* 메인 배너 */
+    .hero {
+      position: relative; overflow: hidden; margin: 24px auto 34px;
+      min-height: 320px; border-radius: 30px; color: white;
+      background: var(--gradient); box-shadow: var(--shadow);
+      display: grid; grid-template-columns: 1.1fr .9fr; align-items: center;
+      padding: 42px clamp(24px, 5vw, 64px);
+    }
+    .hero:before, .hero:after {
+      content: ""; position: absolute; border-radius: 50%; pointer-events: none;
+      background: rgba(255,255,255,.13);
+    }
+    .hero:before { width: 280px; height: 280px; right: 15%; top: -150px; }
+    .hero:after { width: 190px; height: 190px; right: -35px; bottom: -110px; }
+    .hero-copy { position: relative; z-index: 1; }
+    .eyebrow {
+      display: inline-block; padding: 7px 13px; border: 1px solid rgba(255,255,255,.45);
+      border-radius: 999px; background: rgba(255,255,255,.15); font-size: 12px; font-weight: 800;
+    }
+    .hero h1 { margin: 16px 0 10px; font-size: clamp(32px, 5vw, 54px); line-height: 1.12; letter-spacing: -.05em; }
+    .hero p { margin: 0 0 23px; color: rgba(255,255,255,.92); font-size: 16px; }
+    .hero-art { position: relative; z-index: 1; display: flex; justify-content: center; align-items: center; }
+    .hero-art img { width: min(290px, 100%); filter: drop-shadow(0 18px 14px rgba(14,52,110,.2)); }
+    .button {
+      border: 0; border-radius: 999px; padding: 13px 21px; font-weight: 900;
+      transition: transform .15s ease, filter .15s ease;
+    }
+    .button:hover { transform: translateY(-2px); filter: brightness(1.03); }
+    .button-primary { color: white; background: linear-gradient(100deg, #ffb52e, #ff792e); box-shadow: 0 8px 18px rgba(191,83,20,.22); }
+    .button-blue { color: white; background: linear-gradient(100deg, #287cf0, #24a9df); }
+    .button-light { color: var(--blue-dark); background: #edf5ff; }
+    .button:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+    /* 공통 섹션 */
+    .section { margin: 34px auto; }
+    .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 17px; }
+    .section-heading h2 { margin: 0; font-size: 25px; letter-spacing: -.04em; }
+    .section-heading p { margin: 3px 0 0; color: var(--muted); font-size: 13px; }
+    .spark { color: var(--orange); }
+
+    /* 상품 카드 */
+    .product-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 17px; }
+    .product-card {
+      overflow: hidden; background: white; border: 1px solid var(--line);
+      border-radius: 20px; box-shadow: 0 5px 18px rgba(31,76,139,.06);
+      transition: transform .18s ease, box-shadow .18s ease;
+    }
+    .product-card:hover { transform: translateY(-4px); box-shadow: var(--shadow); }
+    .product-visual {
+      height: 190px; display: grid; place-items: center; overflow: hidden;
+      background: linear-gradient(145deg, #e8f3ff, #fff3e9);
+    }
+    .product-visual img { width: 100%; height: 100%; object-fit: contain; padding: 12px; }
+    .product-placeholder {
+      width: 100%; height: 100%; display: grid; place-items: center;
+      padding: 20px; text-align: center; color: white;
+      background: var(--placeholder, linear-gradient(135deg,#2d83ed,#ff963e));
+      font-size: 22px; font-weight: 950; letter-spacing: -.04em;
+    }
+    .product-placeholder span { display: block; font-size: 48px; margin-bottom: 6px; }
+    .product-info { padding: 15px; }
+    .product-info h3 { margin: 0 0 5px; font-size: 17px; }
+    .product-info p { min-height: 40px; margin: 0 0 12px; color: var(--muted); font-size: 12px; }
+    .product-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .price { font-size: 18px; font-weight: 950; }
+    .price small { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .product-bottom .button { padding: 10px 13px; font-size: 12px; }
+
+    /* 장바구니 및 주문 영역 */
+    .checkout-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 18px; align-items: start; }
+    .panel { background: white; border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; box-shadow: 0 5px 18px rgba(31,76,139,.05); }
+    .panel h2 { margin: 0 0 16px; font-size: 21px; }
+    .cart-empty { color: var(--muted); text-align: center; padding: 25px 10px; }
+    .cart-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+    .cart-row:first-child { padding-top: 0; }
+    .cart-name { font-weight: 850; }
+    .cart-unit { color: var(--muted); font-size: 12px; }
+    .cart-controls { display: flex; align-items: center; gap: 7px; }
+    .qty-button, .remove-button {
+      border: 1px solid var(--line); background: white; border-radius: 9px;
+      min-width: 30px; height: 30px; color: var(--ink); font-weight: 900;
+    }
+    .remove-button { padding: 0 9px; color: #d44d38; font-size: 12px; }
+    .cart-total { display: flex; justify-content: space-between; align-items: center; padding-top: 17px; font-weight: 900; }
+    .cart-total strong { font-size: 23px; color: var(--blue-dark); }
+    .form-field { margin-bottom: 13px; }
+    .form-field label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 850; }
+    .form-field input {
+      width: 100%; min-height: 47px; border: 1px solid #dce6f3; border-radius: 12px;
+      padding: 0 13px; outline: none; background: #fbfdff;
+    }
+    .form-field input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(37,99,235,.10); }
+    .notice { margin: 12px 0 0; color: var(--muted); font-size: 11px; }
+    .full { width: 100%; }
+
+    /* 주문 완료 안내 */
+    .success {
+      display: none; text-align: center; padding: 36px 20px;
+      background: white; border: 1px solid var(--line); border-radius: 25px; box-shadow: var(--shadow);
+    }
+    .success.show { display: block; }
+    .success-mark {
+      width: 70px; height: 70px; display: grid; place-items: center; margin: 0 auto 14px;
+      border-radius: 50%; color: white; background: var(--gradient); font-size: 35px;
+    }
+    .success h2 { margin: 0 0 8px; font-size: 26px; }
+    .success p { color: var(--muted); margin: 0 0 20px; }
+
+    /* 하단 */
+    footer { margin-top: 54px; padding: 28px 0 36px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; text-align: center; }
+    .toast {
+      position: fixed; left: 50%; bottom: 22px; z-index: 50; transform: translate(-50%, 20px);
+      padding: 12px 18px; color: white; background: #18345f; border-radius: 999px;
+      opacity: 0; pointer-events: none; transition: .2s; font-size: 13px; font-weight: 800;
+      max-width: calc(100% - 32px); text-align: center;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    /* 휴대폰 화면 */
+    @media (max-width: 720px) {
+      .wrap { width: min(100% - 24px, 560px); }
+      .nav { min-height: 62px; }
+      .brand { font-size: 17px; }
+      .brand img { width: 37px; height: 37px; }
+      .nav-link { padding: 8px 9px; font-size: 12px; }
+      .hero { min-height: 0; margin: 14px auto 28px; padding: 28px 23px 18px; grid-template-columns: 1fr; }
+      .hero h1 { font-size: 36px; }
+      .hero p { font-size: 14px; }
+      .hero-art { justify-content: flex-end; margin-top: -12px; }
+      .hero-art img { width: 170px; margin-top: -8px; }
+      .section { margin: 27px auto; }
+      .section-heading h2 { font-size: 21px; }
+      .product-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 11px; }
+      .product-visual { height: 145px; }
+      .product-info { padding: 12px; }
+      .product-info h3 { font-size: 14px; }
+      .product-info p { font-size: 11px; min-height: 34px; }
+      .price { font-size: 16px; }
+      .product-bottom { align-items: stretch; flex-direction: column; }
+      .product-bottom .button { width: 100%; }
+      .checkout-grid { grid-template-columns: 1fr; }
+      .panel { padding: 18px; }
+    }
+    @media (max-width: 360px) {
+      .brand-name small { display: none; }
+      .nav-link { font-size: 11px; padding: 7px; }
+      .product-visual { height: 125px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- =====================================================
+       2. 상단 메뉴: 가게 이름과 장바구니 이동 버튼
+       ===================================================== -->
+  <header class="topbar">
+    <div class="wrap nav">
+      <a class="brand" href="#" aria-label="하준이네 종이접기 홈">
+        <img src="img/logo.svg" alt="">
+        <span class="brand-name">하준이네 종이접기<small>FOLD YOUR IMAGINATION</small></span>
+      </a>
+      <nav class="nav-actions" aria-label="주요 메뉴">
+        <a class="nav-link" href="#products">상품 보기</a>
+        <a class="nav-link" href="#cart">장바구니 <span class="cart-count" id="cartCount">0</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- 메인 배너 -->
+    <section class="hero">
+      <div class="hero-copy">
+        <span class="eyebrow">✦ 상상력을 접어 만드는 즐거움</span>
+        <h1>슥슥 접고,<br>꿈을 펼쳐봐!</h1>
+        <p>종이 한 장으로 시작하는 나만의 작은 모험.<br>오늘은 어떤 작품을 만들어 볼까요?</p>
+        <button class="button button-primary" onclick="scrollToProducts()">상품 구경하기 →</button>
+      </div>
+      <div class="hero-art">
+        <img src="img/hero.svg" alt="종이비행기와 별 모양 종이접기 그림">
+      </div>
+    </section>
+
+    <!-- 상품 목록 -->
+    <section class="section" id="products">
+      <div class="section-heading">
+        <div><h2><span class="spark">✦</span> 오늘의 종이접기</h2><p>마음에 드는 작품을 골라 장바구니에 담아보세요.</p></div>
+      </div>
+      <div class="product-grid" id="productGrid">
+        <p>상품을 불러오는 중입니다.</p>
+      </div>
+    </section>
+
+    <!-- 장바구니와 주문서 -->
+    <section class="section" id="cart">
+      <div class="section-heading">
+        <div><h2>🛒 장바구니 & 주문하기</h2><p>담은 상품을 확인하고 주문자 정보를 입력해 주세요.</p></div>
+      </div>
+      <div class="checkout-grid" id="checkoutArea">
+        <section class="panel">
+          <h2>내 장바구니</h2>
+          <div id="cartItems" aria-live="polite"></div>
+          <div class="cart-total"><span>총 주문 금액</span><strong id="cartTotal">0원</strong></div>
+        </section>
+
+        <section class="panel">
+          <h2>주문자 정보</h2>
+          <form id="orderForm">
+            <div class="form-field">
+              <label for="customerName">이름</label>
+              <input id="customerName" name="customerName" type="text" maxlength="80" placeholder="이름을 입력해 주세요" required>
+            </div>
+            <div class="form-field">
+              <label for="customerPhone">연락처</label>
+              <input id="customerPhone" name="customerPhone" type="tel" maxlength="30" placeholder="예: 010-1234-5678" required>
+            </div>
+            <button class="button button-primary full" id="orderButton" type="submit">주문 내용 보내기</button>
+            <p class="notice">※ 연습용 주문입니다. 실제 결제는 진행되지 않습니다.</p>
+            <p class="notice">※ 주문 정보는 주문 접수 목적으로 Supabase에 저장됩니다.</p>
+          </form>
+        </section>
+      </div>
+
+      <!-- 주문 성공 시 표시: 주문 행을 다시 조회하지 않습니다. -->
+      <section class="success" id="successBox" aria-live="polite">
+        <div class="success-mark">✓</div>
+        <h2>주문이 접수되었어요!</h2>
+        <p>하준이네 종이접기를 이용해 주셔서 감사합니다.<br>즐거운 만들기 시간 보내세요 :)</p>
+        <button class="button button-blue" onclick="startNewOrder()">쇼핑 계속하기</button>
+      </section>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <strong>하준이네 종이접기</strong><br>
+      접는 순간, 상상이 작품이 되는 곳!<br>
+      <span>본 페이지는 웹 개발 연습용 쇼핑몰이며 실제 결제 기능은 제공하지 않습니다.</span>
+    </div>
+  </footer>
+  <div class="toast" id="toast" role="status"></div>
+
+  <script>
+    /* =====================================================
+       3. 가장 먼저 수정할 곳: 아래 두 값만 본인 Supabase 값으로 교체
+       Supabase 대시보드의 프로젝트 연결 정보에서 확인하세요.
+       공개 키(Publishable 또는 anon)만 사용하세요.
+       secret / service_role 키는 절대 넣지 마세요.
+       ===================================================== */
+    const SUPABASE_URL = "https://hmnbpbnmoiwxwkioknlc.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_LhkL8sWyU3bILS7YVEmx7Q_w4-yrwVi";
+
+    /* Supabase 연결 */
+    const supabaseReady =
+      window.supabase &&
+      SUPABASE_URL.startsWith("https://") &&
+      !SUPABASE_URL.includes("YOUR_PROJECT_ID") &&
+      SUPABASE_KEY &&
+      !SUPABASE_KEY.includes("YOUR_PUBLIC");
+
+    const db = supabaseReady
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+      : null;
+
+    /* =====================================================
+       4. 화면 표시용 기본 상품
+       Supabase 연결 전에도 화면 디자인을 확인할 수 있도록 준비.
+       실제 연결에 성공하면 데이터베이스 상품으로 교체됩니다.
+       ===================================================== */
+    const demoProducts = [
+      { id: "demo-1", name: "종이학 세트", price: 5000, description: "행운을 부르는 종이학을 접어보세요.", image_url: "img/crane.svg", is_available: true },
+      { id: "demo-2", name: "색종이 세트", price: 8000, description: "다양한 색상으로 상상력을 펼쳐보세요.", image_url: "", is_available: true },
+      { id: "demo-3", name: "캐릭터 접기 세트", price: 12000, description: "나만의 귀여운 종이 캐릭터 만들기.", image_url: "img/robot.svg", is_available: true },
+      { id: "demo-4", name: "우주로켓 접기", price: 7000, description: "멋진 우주로켓을 만들어 발사 준비!", image_url: "img/rocket.svg", is_available: true },
+      { id: "demo-5", name: "공룡 접기", price: 9000, description: "생생한 공룡 친구들을 종이로 만나보세요.", image_url: "img/dinosaur.svg", is_available: true },
+      { id: "demo-6", name: "동물 종이접기 세트", price: 11000, description: "다양한 동물 친구들을 접어보세요.", image_url: "img/fox.svg", is_available: true }
+    ];
+
+    let products = [];
+    let cart = loadCart();
+
+    /* 브라우저에만 장바구니 저장 */
+    function loadCart() {
+      try { return JSON.parse(localStorage.getItem("hajunOrigamiCart") || "[]"); }
+      catch (error) { return []; }
+    }
+    function saveCart() {
+      localStorage.setItem("hajunOrigamiCart", JSON.stringify(cart));
+    }
+
+    /* 금액 표시 */
+    function won(value) {
+      return new Intl.NumberFormat("ko-KR").format(Number(value) || 0) + "원";
+    }
+
+    /* 화면에 안전하게 글자를 넣기 위한 HTML 이스케이프 */
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[char]));
+    }
+
+    /* 상품 이미지가 없으면 컬러 배경 + 상품명을 표시 */
+    function productVisual(product, index) {
+      const palettes = [
+        "linear-gradient(135deg,#2477ed,#58c5ed)",
+        "linear-gradient(135deg,#ff8738,#ffc45c)",
+        "linear-gradient(135deg,#425bd8,#9a7bea)",
+        "linear-gradient(135deg,#16a6b4,#73d8bf)",
+        "linear-gradient(135deg,#e56b55,#ffb26d)",
+        "linear-gradient(135deg,#725bd4,#55a9ef)"
+      ];
+      if (product.image_url && product.image_url.trim()) {
+        return `<div class="product-visual"><img src="${escapeHtml(product.image_url)}" alt="${escapeHtml(product.name)}" loading="lazy" onerror="this.parentElement.innerHTML='<div class=&quot;product-placeholder&quot;><div><span>✦</span>${escapeHtml(product.name)}</div></div>'"></div>`;
+      }
+      return `<div class="product-visual"><div class="product-placeholder" style="--placeholder:${palettes[index % palettes.length]}"><div><span>✦</span>${escapeHtml(product.name)}</div></div></div>`;
+    }
+
+    /* 상품 목록 출력 */
+    function renderProducts() {
+      const grid = document.getElementById("productGrid");
+      const available = products.filter(product => product.is_available);
+      if (!available.length) {
+        grid.innerHTML = '<p class="cart-empty">현재 판매 중인 상품이 없습니다.</p>';
+        return;
+      }
+      grid.innerHTML = available.map((product, index) => `
+        <article class="product-card">
+          ${productVisual(product, index)}
+          <div class="product-info">
+            <h3>${escapeHtml(product.name)}</h3>
+            <p>${escapeHtml(product.description || "나만의 작품을 만들어 보세요.")}</p>
+            <div class="product-bottom">
+              <div class="price">${won(product.price)}</div>
+              <button class="button button-blue" onclick="addToCart('${String(product.id).replace(/'/g, "")}')">장바구니 담기</button>
+            </div>
+          </div>
+        </article>
+      `).join("");
+    }
+
+    /* Supabase에서 판매 중인 상품만 조회 */
+    async function loadProducts() {
+      if (!db) {
+        products = demoProducts;
+        renderProducts();
+        showToast("미리보기 상품을 표시하고 있어요. Supabase 연결값을 입력해 주세요.");
+        return;
+      }
+      const { data, error } = await db
+        .from("products")
+        .select("id, name, price, description, image_url, is_available")
+        .eq("is_available", true)
+        .order("id", { ascending: true });
+
+      if (error) {
+        console.error("상품 조회 오류:", error);
+        products = demoProducts;
+        renderProducts();
+        showToast("상품을 불러오지 못해 예시 상품을 표시합니다.");
+        return;
+      }
+      products = data || [];
+      renderProducts();
+    }
+
+    /* 장바구니에 상품 담기 */
+    function addToCart(productId) {
+      const product = products.find(item => String(item.id) === String(productId));
+      if (!product) return;
+      const found = cart.find(item => String(item.product_id) === String(product.id));
+      if (found) found.quantity += 1;
+      else cart.push({
+        product_id: product.id,
+        name: product.name,
+        price: Number(product.price),
+        quantity: 1
+      });
+      saveCart();
+      renderCart();
+      showToast(product.name + " 상품을 담았어요!");
+    }
+
+    /* 수량 변경 */
+    function changeQuantity(productId, amount) {
+      const item = cart.find(row => String(row.product_id) === String(productId));
+      if (!item) return;
+      item.quantity += amount;
+      if (item.quantity <= 0) cart = cart.filter(row => String(row.product_id) !== String(productId));
+      saveCart();
+      renderCart();
+    }
+
+    /* 장바구니에서 상품 삭제 */
+    function removeFromCart(productId) {
+      cart = cart.filter(row => String(row.product_id) !== String(productId));
+      saveCart();
+      renderCart();
+    }
+
+    /* 합계 계산 */
+    function getTotal() {
+      return cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    }
+
+    /* 장바구니 화면 출력 */
+    function renderCart() {
+      const area = document.getElementById("cartItems");
+      const count = cart.reduce((sum, item) => sum + item.quantity, 0);
+      document.getElementById("cartCount").textContent = count;
+      document.getElementById("cartTotal").textContent = won(getTotal());
+
+      if (!cart.length) {
+        area.innerHTML = '<div class="cart-empty">아직 담은 상품이 없어요.<br>마음에 드는 종이접기를 골라보세요!</div>';
+        return;
+      }
+      area.innerHTML = cart.map(item => `
+        <div class="cart-row">
+          <div>
+            <div class="cart-name">${escapeHtml(item.name)}</div>
+            <div class="cart-unit">${won(item.price)} × ${item.quantity}개</div>
+          </div>
+          <div class="cart-controls">
+            <button class="qty-button" aria-label="수량 줄이기" onclick="changeQuantity('${String(item.product_id)}',-1)">−</button>
+            <strong>${item.quantity}</strong>
+            <button class="qty-button" aria-label="수량 늘리기" onclick="changeQuantity('${String(item.product_id)}',1)">+</button>
+            <button class="remove-button" onclick="removeFromCart('${String(item.product_id)}')">삭제</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    /* 주문 접수: INSERT만 실행하고 반환 행을 읽지 않습니다.
+       .select()를 뒤에 붙이지 마세요. orders SELECT 정책이 없습니다. */
+    document.getElementById("orderForm").addEventListener("submit", async function(event) {
+      event.preventDefault();
+
+      if (!cart.length) {
+        showToast("장바구니에 상품을 먼저 담아주세요.");
+        return;
+      }
+      if (!db) {
+        showToast("Supabase 연결값을 먼저 입력해 주세요.");
+        return;
+      }
+
+      const customerName = document.getElementById("customerName").value.trim();
+      const phone = document.getElementById("customerPhone").value.trim();
+      if (!customerName || !phone) {
+        showToast("이름과 연락처를 입력해 주세요.");
+        return;
+      }
+
+      const orderButton = document.getElementById("orderButton");
+      orderButton.disabled = true;
+      orderButton.textContent = "주문 접수 중...";
+
+      /* 주문 시점의 상품명/가격/수량을 JSON 배열로 저장 */
+      const orderItems = cart.map(item => ({
+        product_id: String(item.product_id),
+        name: item.name,
+        unit_price: item.price,
+        quantity: item.quantity,
+        subtotal: item.price * item.quantity
+      }));
+
+      const orderData = {
+        customer_name: customerName,
+        phone: phone,
+        items: orderItems,
+        total_amount: getTotal()
+      };
+
+      try {
+        const { error } = await db.from("orders").insert([orderData]);
+        if (error) throw error;
+
+        /* 주문 성공: 브라우저 장바구니만 비우고 완료 화면 표시 */
+        cart = [];
+        saveCart();
+        renderCart();
+        document.getElementById("checkoutArea").style.display = "none";
+        document.getElementById("successBox").classList.add("show");
+        document.getElementById("successBox").scrollIntoView({ behavior: "smooth", block: "center" });
+      } catch (error) {
+        console.error("주문 저장 오류:", error);
+        showToast("주문 저장에 실패했어요. Supabase 설정과 연결을 확인해 주세요.");
+      } finally {
+        orderButton.disabled = false;
+        orderButton.textContent = "주문 내용 보내기";
+      }
+    });
+
+    /* 새 주문 시작 */
+    function startNewOrder() {
+      document.getElementById("successBox").classList.remove("show");
+      document.getElementById("checkoutArea").style.display = "grid";
+      document.getElementById("orderForm").reset();
+      document.getElementById("products").scrollIntoView({ behavior: "smooth" });
+    }
+
+    function scrollToProducts() {
+      document.getElementById("products").scrollIntoView({ behavior: "smooth" });
+    }
+
+    /* 간단한 알림 메시지 */
+    let toastTimer;
+    function showToast(message) {
+      const toast = document.getElementById("toast");
+      toast.textContent = message;
+      toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+    }
+
+    /* 처음 실행 */
+    renderCart();
+    loadProducts();
+  </script>
+</body>
+</html>
